@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Inventory System</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f0f2f5;--bg2:#ffffff;--bg3:#f6f8fa;
+  --border:#d0d7de;--border2:#b0b8c1;
+  --text:#1a1e23;--text2:#57606a;--text3:#8c959f;
+  --blue:#0969da;--blue-dim:#dbeafe;
+  --green:#1a7f37;--green-dim:#dcfce7;
+  --red:#cf222e;--red-dim:#fee2e2;
+  --amber:#9a6700;--amber-dim:#fef3c7;
+  --A:#0969da;--A-dim:#dbeafe;
+  --B:#1a7f37;--B-dim:#dcfce7;
+  --C:#9a6700;--C-dim:#fef3c7;
+  --D:#7c3aed;--D-dim:#ede9fe;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans Thai',sans-serif;font-size:13px;overflow:hidden;height:100vh;display:flex;flex-direction:column}
+.mono{font-family:'IBM Plex Mono',monospace}
+
+.header{background:var(--bg2);border-bottom:1.5px solid var(--border);padding:0.6rem 1.2rem;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;box-shadow:0 1px 3px rgba(0,0,0,0.06)}
+.htitle{font-size:14px;font-weight:500;color:var(--text)}
+.htitle span{color:var(--blue)}
+.stats-row{display:flex;gap:14px;align-items:center}
+.stat{text-align:center;padding:2px 10px;border-left:1px solid var(--border)}
+.stat-lbl{font-size:9px;color:var(--text3);letter-spacing:0.08em}
+.stat-num{font-size:17px;font-weight:500;font-family:'IBM Plex Mono',monospace}
+.stat-num.total{color:var(--blue)}
+.stat-num.free{color:var(--green)}
+.stat-num.sa{color:var(--A)}
+.stat-num.sb{color:var(--B)}
+.stat-num.sc{color:var(--C)}
+.stat-num.sd{color:var(--D)}
+.status-pill{display:flex;align-items:center;gap:6px;padding:5px 12px;border-radius:20px;border:1.5px solid var(--border);font-size:11px;font-family:'IBM Plex Mono',monospace;font-weight:500;background:var(--bg3)}
+.sdot{width:7px;height:7px;border-radius:50%}
+.s-idle .sdot{background:var(--text3)}
+.s-idle{color:var(--text3)}
+.s-ready .sdot{background:var(--green)}
+.s-ready{color:var(--green);border-color:#86efac;background:var(--green-dim)}
+.s-busy .sdot{background:var(--amber);animation:blink 0.8s infinite}
+.s-busy{color:var(--amber);border-color:#fcd34d;background:var(--amber-dim)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+
+.main{display:grid;grid-template-columns:1fr 230px;flex:1;overflow:hidden}
+.canvas-area{padding:1rem;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.warehouse-wrap{flex:1;background:var(--bg2);border:1.5px solid var(--border);border-radius:12px;position:relative;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.06)}
+canvas{display:block;width:100%;height:100%}
+
+.log-wrap{height:75px;background:var(--bg2);border:1.5px solid var(--border);border-radius:8px;padding:6px 10px;overflow-y:auto;font-family:'IBM Plex Mono',monospace;font-size:10px;box-shadow:inset 0 1px 2px rgba(0,0,0,0.04)}
+.log-line{padding:1px 0;border-bottom:1px solid var(--border);color:var(--text2);line-height:1.7}
+.log-line .ts{color:var(--text3);margin-right:6px}
+.ok{color:var(--green)}.warn{color:var(--amber)}.info{color:var(--blue)}
+
+.right{background:var(--bg2);border-left:1.5px solid var(--border);padding:1rem;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.ctrl-title{font-size:9px;color:var(--text3);letter-spacing:0.12em;font-weight:500;margin-bottom:4px;text-transform:uppercase}
+.btn{padding:7px 10px;border-radius:7px;border:1.5px solid var(--border);background:var(--bg3);color:var(--text2);font-family:'IBM Plex Mono',monospace;font-size:11px;cursor:pointer;transition:all 0.12s;width:100%;font-weight:500}
+.btn:hover:not(:disabled){background:#eaeef2;color:var(--text);border-color:var(--border2)}
+.btn:disabled{opacity:0.35;cursor:not-allowed}
+.btn.start{color:var(--green);border-color:#86efac;background:var(--green-dim)}
+.btn.start:hover{background:#bbf7d0}
+.btn.stop{color:var(--red);border-color:#fca5a5;background:var(--red-dim)}
+.btn.stop:hover{background:#fecaca}
+.btn.mode-on{background:var(--blue-dim);border-color:#93c5fd;color:var(--blue)}
+.btn.confirm{background:var(--green-dim);border-color:#86efac;color:var(--green);font-size:12px;padding:9px;font-weight:500}
+.btn.confirm:hover:not(:disabled){background:#bbf7d0}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.prod-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.pb{padding:7px;border-radius:7px;border:1.5px solid var(--border);background:var(--bg3);cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:11px;text-align:center;transition:all 0.12s;font-weight:500;color:var(--text2)}
+.pb.A.on,.pb.A:hover{background:var(--A-dim);border-color:#93c5fd;color:var(--A)}
+.pb.B.on,.pb.B:hover{background:var(--B-dim);border-color:#86efac;color:var(--B)}
+.pb.C.on,.pb.C:hover{background:var(--C-dim);border-color:#fcd34d;color:var(--C)}
+.pb.D.on,.pb.D:hover{background:var(--D-dim);border-color:#c4b5fd;color:var(--D)}
+.divider{height:1px;background:var(--border)}
+.info-box{background:var(--bg3);border:1.5px solid var(--border);border-radius:7px;padding:8px 10px;font-family:'IBM Plex Mono',monospace;font-size:10px;line-height:2}
+.ir{display:flex;justify-content:space-between}
+.ik{color:var(--text3)}.iv{color:var(--text)}.iv.hi{color:var(--blue)}.iv.ok{color:var(--green)}
+.sel-box{background:var(--bg3);border:1.5px solid var(--border);border-radius:7px;padding:7px 10px;font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--text2);min-height:36px;white-space:pre-line}
+
+/* How to use modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;z-index:100}
+.modal{background:var(--bg2);border:1.5px solid var(--border);border-radius:14px;padding:1.5rem;max-width:480px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,0.12)}
+.modal-title{font-size:15px;font-weight:500;margin-bottom:1rem;color:var(--text);display:flex;justify-content:space-between;align-items:center}
+.modal-close{background:none;border:none;cursor:pointer;font-size:18px;color:var(--text3);padding:0 4px}
+.steps{display:flex;flex-direction:column;gap:10px}
+.step{display:flex;gap:12px;align-items:flex-start}
+.step-num{width:24px;height:24px;border-radius:50%;background:var(--blue-dim);color:var(--blue);font-size:11px;font-weight:500;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-family:'IBM Plex Mono',monospace;border:1px solid #93c5fd}
+.step-text{font-size:12px;color:var(--text2);line-height:1.6;padding-top:3px}
+.step-text strong{color:var(--text);font-weight:500}
+.help-btn{background:none;border:1.5px solid var(--border);border-radius:7px;padding:4px 10px;cursor:pointer;font-size:11px;color:var(--text3);font-family:'IBM Plex Mono',monospace;transition:all 0.12s}
+.help-btn:hover{background:var(--bg3);color:var(--text)}
+</style>
+</head>
+<body>
+
+<!-- How to use modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-title">
+      วิธีใช้งาน Smart Inventory
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-text"><strong>กด START</strong> — เปิดระบบ (M100=1, M400=1) ไฟสถานะเปลี่ยนเป็น READY</div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-text"><strong>เลือกโหมด IN หรือ OUT</strong> — IN คือนำของเข้าคลัง, OUT คือหยิบของออก</div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-text"><strong>เลือกสินค้า A/B/C/D</strong> — (เฉพาะโหมด IN) บอกว่าจะเก็บของประเภทไหน</div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div class="step-text"><strong>คลิกช่องบน Shelf</strong> — เลือกตำแหน่งที่ต้องการ (D22 = ช่องที่เลือก) ช่องที่มีสีคือมีของอยู่</div>
+      </div>
+      <div class="step">
+        <div class="step-num">5</div>
+        <div class="step-text"><strong>กด ยืนยัน</strong> — Crane จะทำงานอัตโนมัติ ดูการจำลองบน Shelf ได้เลย</div>
+      </div>
+      <div class="step">
+        <div class="step-num">6</div>
+        <div class="step-text"><strong>RESET</strong> — ล้างข้อมูลทั้งหมดกลับเป็น 0 รวมถึง Grid ทุกช่อง</div>
+      </div>
+    </div>
+    <div style="margin-top:1rem;padding:8px 12px;background:var(--amber-dim);border-radius:8px;border:1px solid #fcd34d;font-size:11px;color:var(--amber)">
+      ⚠ IN ได้เฉพาะช่องว่าง / OUT ได้เฉพาะช่องที่มีของ — ระบบเช็คอัตโนมัติ
+    </div>
+    <button class="btn start" style="margin-top:1rem;font-size:12px" onclick="closeModal()">เข้าใจแล้ว เริ่มใช้งาน →</button>
+  </div>
+</div>
+
+<div class="header">
+  <div class="htitle">SMART <span>INVENTORY</span> SYSTEM &nbsp;—&nbsp; Shelf 1 &nbsp;|&nbsp; Factory.io Simulator</div>
+  <div class="stats-row">
+    <div class="stat"><div class="stat-lbl">TOTAL</div><div class="stat-num total mono" id="d1">0</div></div>
+    <div class="stat"><div class="stat-lbl">FREE</div><div class="stat-num free mono" id="d200">54</div></div>
+    <div class="stat"><div class="stat-lbl">A</div><div class="stat-num sa mono" id="cA">0</div></div>
+    <div class="stat"><div class="stat-lbl">B</div><div class="stat-num sb mono" id="cB">0</div></div>
+    <div class="stat"><div class="stat-lbl">C</div><div class="stat-num sc mono" id="cC">0</div></div>
+    <div class="stat"><div class="stat-lbl">D</div><div class="stat-num sd mono" id="cD">0</div></div>
+    <div class="status-pill s-idle" id="spill"><div class="sdot"></div><span id="stxt">IDLE</span></div>
+    <button class="help-btn" onclick="openModal()">? วิธีใช้</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="canvas-area">
+    <div class="warehouse-wrap"><canvas id="wh"></canvas></div>
+    <div class="log-wrap" id="log"></div>
+  </div>
+  <div class="right">
+    <div>
+      <div class="ctrl-title">System Control</div>
+      <div class="g2" style="margin-bottom:5px">
+        <button class="btn start" onclick="doStart()">▶ START</button>
+        <button class="btn stop" onclick="doStop()">■ STOP</button>
+      </div>
+      <button class="btn" onclick="doReset()" style="margin-top:2px">↺ RESET ALL</button>
+    </div>
+    <div class="divider"></div>
+    <div>
+      <div class="ctrl-title">Mode — M10/M11</div>
+      <div class="g2">
+        <button class="btn" id="bi" onclick="selMode('IN')">IN</button>
+        <button class="btn" id="bo" onclick="selMode('OUT')">OUT</button>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div>
+      <div class="ctrl-title">Product — D21</div>
+      <div class="prod-grid">
+        <button class="pb A" id="pA" onclick="selProdFn('A')">สินค้า A</button>
+        <button class="pb B" id="pB" onclick="selProdFn('B')">สินค้า B</button>
+        <button class="pb C" id="pC" onclick="selProdFn('C')">สินค้า C</button>
+        <button class="pb D" id="pD" onclick="selProdFn('D')">สินค้า D</button>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div>
+      <div class="ctrl-title">Selection</div>
+      <div class="sel-box" id="selbox">—</div>
+    </div>
+    <button class="btn confirm" id="bcf" onclick="doConfirm()" disabled>✓ ยืนยัน (M12)</button>
+    <div class="divider"></div>
+    <div>
+      <div class="ctrl-title">Device Monitor</div>
+      <div class="info-box">
+        <div class="ir"><span class="ik">M100/M400</span><span class="iv" id="im1">0 / 0</span></div>
+        <div class="ir"><span class="ik">M0 / M1</span><span class="iv" id="im2">0 / 0</span></div>
+        <div class="ir"><span class="ik">M30 / M31</span><span class="iv" id="im3">0 / 0</span></div>
+        <div class="ir"><span class="ik">M410/M420</span><span class="iv" id="im4">0 / 0</span></div>
+        <div class="ir"><span class="ik">D22 (ช่อง)</span><span class="iv hi" id="id22">—</span></div>
+        <div class="ir"><span class="ik">D10 → Crane</span><span class="iv hi" id="id10">—</span></div>
+        <div class="ir"><span class="ik">Y31/Y32/Y33</span><span class="iv" id="iy">0/0/0</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const ROWS=6,COLS=9,TOTAL=54;
+const PROD_COLOR={A:'#1d6ae5',B:'#16a34a',C:'#ca8a04',D:'#7c3aed'};
+const PROD_LIGHT={A:'#dbeafe',B:'#dcfce7',C:'#fef3c7',D:'#ede9fe'};
+const PROD_VAL={A:1,B:2,C:3,D:4};
+
+let M={100:0,400:0,0:0,1:0,2:0,30:0,31:0,410:0,420:0};
+let D={1:0,10:0,21:0,22:0,200:54};
+let Y={30:0,31:0,32:0,33:0};
+let grid=Array(TOTAL).fill(null);
+let counts={A:0,B:0,C:0,D:0};
+let selProd=null,busy=false;
+
+const canvas=document.getElementById('wh');
+const ctx=canvas.getContext('2d');
+let W,H,cellW,cellH,shelfX,shelfY,shelfW,shelfH,convY,convH,convX,convW;
+let convBeltOffset=0;
+let crane={x:0,y:0,tx:0,ty:0,moving:false,hasBox:false,boxColor:null,boxLabel:''};
+let convBox={active:false,x:0,color:'',label:'',speed:0};
+let outBox={active:false,x:0,y:0,moving:false,color:'',label:''};
+
+function resize(){
+  const wrap=canvas.parentElement;
+  W=wrap.clientWidth;H=wrap.clientHeight;
+  canvas.width=W;canvas.height=H;
+  convH=40;convY=H-20-convH;convX=20;convW=W-40;
+  shelfX=convX+56;shelfY=20+28;
+  shelfW=W-40-76;shelfH=convY-shelfY-28;
+  cellW=shelfW/COLS;cellH=shelfH/ROWS;
+  if(!crane.moving){crane.x=shelfX;crane.y=shelfY+cellH/2}
+  draw();
+}
+
+function cellPos(idx){
+  const c=idx%COLS,r=Math.floor(idx/COLS),displayR=ROWS-1-r;
+  return{x:shelfX+c*cellW+cellW/2,y:shelfY+displayR*cellH+cellH/2};
+}
+function convEntryX(){return convX+60}
+function convExitX(){return convX+convW-60}
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  // bg
+  ctx.fillStyle='#f0f2f5';ctx.fillRect(0,0,W,H);
+  drawLabels();drawShelfFrame();drawCells();drawRail();drawCrane();drawConveyor();drawConvBox();drawOutBox();
+}
+
+function drawLabels(){
+  ctx.font='10px IBM Plex Mono';ctx.textAlign='center';ctx.fillStyle='#8c959f';
+  for(let c=0;c<COLS;c++) ctx.fillText(c+1,shelfX+c*cellW+cellW/2,shelfY-10);
+  ctx.textAlign='right';
+  for(let r=0;r<ROWS;r++){
+    const displayR=ROWS-1-r;
+    ctx.fillText('R'+(r+1),shelfX-8,shelfY+displayR*cellH+cellH/2+4);
+  }
+}
+
+function drawShelfFrame(){
+  // shelf background
+  ctx.fillStyle='#ffffff';
+  ctx.fillRect(shelfX,shelfY,shelfW,shelfH);
+
+  // horizontal shelf lines
+  for(let r=0;r<=ROWS;r++){
+    const y=shelfY+r*cellH;
+    ctx.beginPath();ctx.moveTo(shelfX-6,y);ctx.lineTo(shelfX+shelfW+6,y);
+    ctx.strokeStyle=r===0||r===ROWS?'#b0b8c1':'#e4e8ec';
+    ctx.lineWidth=r===0||r===ROWS?2:1;ctx.stroke();
+  }
+  // vertical lines
+  for(let c=0;c<=COLS;c++){
+    const x=shelfX+c*cellW;
+    ctx.beginPath();ctx.moveTo(x,shelfY);ctx.lineTo(x,shelfY+shelfH);
+    ctx.strokeStyle=c===0||c===COLS?'#b0b8c1':'#e4e8ec';
+    ctx.lineWidth=c===0||c===COLS?2:0.5;ctx.stroke();
+  }
+  // pillars
+  ctx.fillStyle='#d0d7de';
+  ctx.fillRect(shelfX-10,shelfY-2,8,shelfH+4);
+  ctx.fillRect(shelfX+shelfW+2,shelfY-2,8,shelfH+4);
+  // pillar shine
+  ctx.fillStyle='#e8ecf0';
+  ctx.fillRect(shelfX-9,shelfY,3,shelfH);
+  ctx.fillRect(shelfX+shelfW+3,shelfY,3,shelfH);
+}
+
+function drawCells(){
+  for(let idx=0;idx<TOTAL;idx++){
+    const c=idx%COLS,r=Math.floor(idx/COLS),displayR=ROWS-1-r;
+    const x=shelfX+c*cellW,y=shelfY+displayR*cellH;
+    const item=grid[idx];
+    const isSel=(D[22]-1===idx&&D[22]>0);
+    if(item){
+      ctx.fillStyle=PROD_LIGHT[item];
+      ctx.fillRect(x+2,y+2,cellW-4,cellH-4);
+      const bpad=5;
+      ctx.fillStyle=PROD_LIGHT[item];
+      ctx.fillRect(x+bpad,y+bpad,cellW-bpad*2,cellH-bpad*2);
+      ctx.strokeStyle=PROD_COLOR[item];ctx.lineWidth=1.5;
+      ctx.strokeRect(x+bpad,y+bpad,cellW-bpad*2,cellH-bpad*2);
+      ctx.fillStyle=PROD_COLOR[item];ctx.font='bold 11px IBM Plex Mono';ctx.textAlign='center';
+      ctx.fillText(item,x+cellW/2,y+cellH/2+4);
+    } else {
+      ctx.fillStyle='#f6f8fa';ctx.fillRect(x+1,y+1,cellW-2,cellH-2);
+      ctx.fillStyle='#d0d7de';ctx.font='9px IBM Plex Mono';ctx.textAlign='center';
+      ctx.fillText(idx+1,x+cellW/2,y+cellH/2+3);
+    }
+    if(isSel){
+      ctx.strokeStyle='#0969da';ctx.lineWidth=2;
+      ctx.strokeRect(x+2,y+2,cellW-4,cellH-4);
+    }
+  }
+
+  canvas.onclick=(e)=>{
+    if(!M[100]||busy)return;
+    const rect=canvas.getBoundingClientRect();
+    const mx=(e.clientX-rect.left)*(W/rect.width),my=(e.clientY-rect.top)*(H/rect.height);
+    if(mx<shelfX||mx>shelfX+shelfW||my<shelfY||my>shelfY+shelfH)return;
+    const c=Math.floor((mx-shelfX)/cellW),displayR=Math.floor((my-shelfY)/cellH);
+    const r=ROWS-1-displayR,idx=r*COLS+c;
+    if(idx>=0&&idx<TOTAL){
+      D[22]=idx+1;precheck();updateUI();draw();
+      addLog(`คลิกช่อง ${idx+1} (R${r+1}/C${c+1}) → D22=${D[22]}`,'info');
+    }
+  };
+}
+
+function drawRail(){
+  const railY=shelfY-16;
+  // rail bar
+  ctx.fillStyle='#b0b8c1';ctx.fillRect(shelfX-12,railY-5,shelfW+24,10);
+  ctx.fillStyle='#d0d7de';ctx.fillRect(shelfX-12,railY-3,shelfW+24,4);
+  // vertical wire
+  ctx.strokeStyle='#d0d7de';ctx.lineWidth=1.5;ctx.setLineDash([3,4]);
+  ctx.beginPath();ctx.moveTo(crane.x,railY+5);ctx.lineTo(crane.x,crane.y-8);ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function drawCrane(){
+  const cx=crane.x,cy=crane.y;
+  const cw=Math.min(cellW*0.75,40),ch=14;
+  const railY=shelfY-16;
+  // crane body on rail
+  ctx.fillStyle='#cf222e';
+  ctx.beginPath();ctx.roundRect(cx-cw/2,railY-8,cw,16,4);ctx.fill();
+  ctx.fillStyle='#ff6b72';
+  ctx.fillRect(cx-cw/2+3,railY-5,cw-6,6);
+  // arm
+  ctx.strokeStyle='#cf222e';ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.moveTo(cx,railY+8);ctx.lineTo(cx,cy-ch/2);ctx.stroke();
+  // gripper body
+  ctx.fillStyle='#e4e8ec';
+  ctx.beginPath();ctx.roundRect(cx-cw/2,cy-ch/2,cw,ch,3);ctx.fill();
+  ctx.strokeStyle=crane.moving?'#ca8a04':'#b0b8c1';ctx.lineWidth=1.5;
+  ctx.stroke();
+  // teeth
+  const teeth=4;
+  ctx.fillStyle=crane.moving?'#ca8a04':'#57606a';
+  for(let i=0;i<teeth;i++) ctx.fillRect(cx-cw/2+4+i*(cw-8)/(teeth-1)-2,cy+ch/2,4,6);
+  // box on crane
+  if(crane.hasBox){
+    const bw=cellW*0.5,bh=cellH*0.38;
+    ctx.fillStyle=PROD_LIGHT[crane.boxLabel];
+    ctx.fillRect(cx-bw/2,cy+ch/2+6,bw,bh);
+    ctx.strokeStyle=crane.boxColor;ctx.lineWidth=1.5;
+    ctx.strokeRect(cx-bw/2,cy+ch/2+6,bw,bh);
+    ctx.fillStyle=crane.boxColor;ctx.font='bold 10px IBM Plex Mono';ctx.textAlign='center';
+    ctx.fillText(crane.boxLabel,cx,cy+ch/2+6+bh/2+4);
+  }
+}
+
+function drawConveyor(){
+  // shadow
+  ctx.fillStyle='rgba(0,0,0,0.06)';ctx.fillRect(convX+2,convY+convH,convW,6);
+  // body
+  ctx.fillStyle='#e4e8ec';
+  ctx.beginPath();ctx.roundRect(convX,convY,convW,convH,8);ctx.fill();
+  ctx.strokeStyle='#b0b8c1';ctx.lineWidth=1.5;ctx.stroke();
+  // belt
+  ctx.save();
+  ctx.beginPath();ctx.roundRect(convX+3,convY+3,convW-6,convH-6,6);ctx.clip();
+  ctx.fillStyle='#d0d7de';ctx.fillRect(convX+3,convY+3,convW-6,convH-6);
+  const sw=28,sg=14,offset=convBeltOffset%(sw+sg);
+  ctx.strokeStyle='#c0c8d0';ctx.lineWidth=6;
+  for(let x=convX-sw+offset;x<convX+convW+sw;x+=sw+sg){
+    ctx.beginPath();ctx.moveTo(x,convY);ctx.lineTo(x+sw,convY+convH);ctx.stroke();
+  }
+  ctx.restore();
+  // rollers
+  [[convX+24,convY],[convX+convW-24,convY]].forEach(([rx])=>{
+    ctx.fillStyle='#b0b8c1';
+    ctx.beginPath();ctx.ellipse(rx,convY+convH/2,12,convH/2-2,0,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#8c959f';ctx.lineWidth=1;ctx.stroke();
+    ctx.fillStyle='#d0d7de';
+    ctx.beginPath();ctx.ellipse(rx,convY+convH/2,5,convH/2-6,0,0,Math.PI*2);ctx.fill();
+  });
+  // labels
+  ctx.fillStyle='#57606a';ctx.font='10px IBM Plex Mono';ctx.textAlign='center';
+  ctx.fillText('ENTRY',convEntryX(),convY-7);
+  ctx.fillText('EXIT',convExitX(),convY-7);
+  // arrow
+  ctx.fillStyle='#8c959f';ctx.font='14px sans-serif';ctx.textAlign='center';
+  ctx.fillText('→',convX+convW/2,convY+convH/2+5);
+  // legs
+  [[convX+36,convY],[convX+convW-36,convY]].forEach(([lx,ly])=>{
+    ctx.fillStyle='#d0d7de';ctx.fillRect(lx-4,ly+convH,8,16);
+    ctx.fillStyle='#b0b8c1';ctx.fillRect(lx-7,ly+convH+14,14,4);
+  });
+}
+
+function drawConvBox(){
+  if(!convBox.active)return;
+  const bw=32,bh=convH-12,bx=convBox.x-bw/2,by=convY+6;
+  ctx.fillStyle=PROD_LIGHT[convBox.label];ctx.fillRect(bx,by,bw,bh);
+  ctx.strokeStyle=PROD_COLOR[convBox.label];ctx.lineWidth=1.5;ctx.strokeRect(bx,by,bw,bh);
+  ctx.fillStyle=PROD_COLOR[convBox.label];ctx.font='bold 11px IBM Plex Mono';ctx.textAlign='center';
+  ctx.fillText(convBox.label,convBox.x,by+bh/2+4);
+}
+
+function drawOutBox(){
+  if(!outBox.active)return;
+  const bw=32,bh=convH-12;
+  ctx.fillStyle=PROD_LIGHT[outBox.label];ctx.fillRect(outBox.x-bw/2,outBox.y,bw,bh);
+  ctx.strokeStyle=PROD_COLOR[outBox.label];ctx.lineWidth=1.5;ctx.strokeRect(outBox.x-bw/2,outBox.y,bw,bh);
+  ctx.fillStyle=PROD_COLOR[outBox.label];ctx.font='bold 11px IBM Plex Mono';ctx.textAlign='center';
+  ctx.fillText(outBox.label,outBox.x,outBox.y+bh/2+4);
+}
+
+function loop(){
+  convBeltOffset+=M[400]?1.5:0;
+  if(crane.moving){
+    const dx=crane.tx-crane.x,dy=crane.ty-crane.y,dist=Math.sqrt(dx*dx+dy*dy);
+    const speed=Math.max(2,dist*0.07);
+    if(dist<speed){crane.x=crane.tx;crane.y=crane.ty;crane.moving=false;}
+    else{crane.x+=dx/dist*speed;crane.y+=dy/dist*speed;}
+  }
+  if(outBox.active&&outBox.moving){
+    outBox.x+=3;
+    if(outBox.x>convX+convW+60){outBox.active=false;outBox.moving=false;}
+  }
+  draw();requestAnimationFrame(loop);
+}
+
+function precheck(){
+  const z0=D[22]-1,slot=z0>=0&&z0<TOTAL?grid[z0]:null;
+  M[30]=(M[400]&&D[22]>=1&&D[22]<=54&&!slot&&D[1]<54)?1:0;
+  M[31]=(M[400]&&D[22]>=1&&D[22]<=54&&slot&&D[1]>0)?1:0;
+}
+
+function doStart(){if(busy)return;M[100]=1;M[400]=1;addLog('M5=ON → SET M100, SET M400','ok');updateUI();}
+function doStop(){
+  Object.keys(M).forEach(k=>M[k]=0);Object.keys(Y).forEach(k=>Y[k]=0);
+  D[10]=0;D[22]=0;D[21]=0;selProd=null;busy=false;
+  convBox.active=false;outBox.active=false;crane.hasBox=false;crane.moving=false;
+  addLog('M6=ON → RST ทุกอย่าง','warn');updateUI();
+}
+function doReset(){
+  if(!M[100])return;
+  M[0]=0;M[1]=0;M[2]=0;M[30]=0;M[31]=0;M[410]=0;M[420]=0;
+  Object.keys(Y).forEach(k=>Y[k]=0);
+  D[22]=0;D[10]=0;D[21]=0;D[1]=0;D[200]=54;
+  grid=Array(TOTAL).fill(null);counts={A:0,B:0,C:0,D:0};
+  selProd=null;busy=false;convBox.active=false;outBox.active=false;
+  crane.hasBox=false;crane.moving=false;crane.x=shelfX;crane.y=shelfY+cellH/2;
+  addLog('M7=ON → RESET FMOV K0 D30 K54','warn');updateUI();
+}
+function selMode(m){
+  if(!M[100]||busy)return;
+  if(m==='IN'){M[0]=1;M[1]=0;addLog('M10=ON → SET M0, RST M1','info');}
+  else{M[1]=1;M[0]=0;addLog('M11=ON → SET M1, RST M0','info');}
+  precheck();updateUI();
+}
+function selProdFn(p){
+  if(!M[100]||busy)return;
+  selProd=p;D[21]=PROD_VAL[p];
+  addLog(`เลือกสินค้า ${p} → D21=${PROD_VAL[p]}`,'info');
+  precheck();updateUI();
+}
+function doConfirm(){
+  if(!M[100]||busy||!M[400])return;
+  if(M[0]&&M[30]&&selProd) doIN();
+  else if(M[1]&&M[31]) doOUT();
+}
+
+function doIN(){
+  const idx=D[22]-1,pos=cellPos(idx),col=idx%COLS,row=Math.floor(idx/COLS);
+  busy=true;M[400]=0;M[410]=1;Y[31]=1;Y[33]=1;D[10]=D[22];
+  addLog(`CONFIRM IN → M410=1, D10=${D[10]}, Y31=1, Y33=1`,'ok');updateUI();
+  convBox.active=true;convBox.x=convX+20;convBox.color=PROD_COLOR[selProd];convBox.label=selProd;convBox.speed=2.5;
+  const entryX=convEntryX();
+  const ph1=setInterval(()=>{
+    convBox.x+=convBox.speed;
+    if(convBox.x>=entryX){
+      clearInterval(ph1);convBox.x=entryX;
+      addLog('X11=ON → ของมาถึง Entry','info');
+      crane.moving=true;crane.tx=entryX;crane.ty=convY-10;
+      waitCrane(()=>{
+        crane.hasBox=true;crane.boxColor=PROD_COLOR[selProd];crane.boxLabel=selProd;
+        convBox.active=false;
+        addLog(`Crane หยิบสินค้า ${selProd}`,'info');
+        setTimeout(()=>{
+          crane.moving=true;crane.tx=pos.x;crane.ty=pos.y;
+          addLog(`Crane → ช่อง ${D[22]} R${row+1}/C${col+1}`,'info');
+          waitCrane(()=>{
+            setTimeout(()=>{
+              grid[idx]=selProd;counts[selProd]++;crane.hasBox=false;
+              D[1]++;D[200]=54-D[1];D[10]=0;
+              M[410]=0;Y[31]=0;Y[33]=0;M[400]=1;busy=false;
+              addLog(`เก็บ ${selProd} ช่อง ${D[22]} สำเร็จ INCP D1=${D[1]}`,'ok');
+              D[22]=0;selProd=null;D[21]=0;precheck();updateUI();
+              crane.moving=true;crane.tx=shelfX;crane.ty=shelfY+cellH/2;
+            },350);
+          });
+        },250);
+      });
+    }
+  },16);
+}
+
+function doOUT(){
+  const idx=D[22]-1,pos=cellPos(idx),item=grid[idx],col=idx%COLS,row=Math.floor(idx/COLS);
+  busy=true;M[400]=0;M[420]=1;Y[32]=1;Y[30]=1;D[10]=D[22];
+  addLog(`CONFIRM OUT → M420=1, D10=${D[10]}, Y32=1, Y30=1`,'ok');updateUI();
+  crane.moving=true;crane.tx=pos.x;crane.ty=pos.y;
+  addLog(`Crane → ช่อง ${D[22]} R${row+1}/C${col+1}`,'info');
+  waitCrane(()=>{
+    setTimeout(()=>{
+      grid[idx]=null;crane.hasBox=true;crane.boxColor=PROD_COLOR[item];crane.boxLabel=item;
+      addLog(`Crane หยิบ ${item} จากช่อง ${D[22]}`,'info');
+      setTimeout(()=>{
+        const exitX=convExitX();
+        crane.moving=true;crane.tx=exitX;crane.ty=convY-10;
+        addLog('Crane → Exit Conveyor','info');
+        waitCrane(()=>{
+          crane.hasBox=false;
+          outBox.active=true;outBox.moving=false;outBox.x=exitX;
+          outBox.y=convY+6;outBox.color=PROD_COLOR[item];outBox.label=item;
+          if(counts[item]>0)counts[item]--;if(D[1]>0)D[1]--;
+          D[200]=54-D[1];D[10]=0;M[420]=0;Y[32]=0;Y[30]=0;
+          addLog(`วาง ${item} บน Conveyor → EXIT`,'ok');
+          setTimeout(()=>{
+            outBox.moving=true;
+            setTimeout(()=>{
+              M[400]=1;busy=false;
+              addLog(`X3=ON → OUT สำเร็จ DECP D1=${D[1]}`,'ok');
+              D[22]=0;D[21]=0;selProd=null;precheck();updateUI();
+              crane.moving=true;crane.tx=shelfX;crane.ty=shelfY+cellH/2;
+            },1200);
+          },300);
+        });
+      },250);
+    },380);
+  });
+}
+
+function waitCrane(cb){const t=setInterval(()=>{if(!crane.moving){clearInterval(t);cb();}},50);}
+
+function addLog(msg,cls=''){
+  const lb=document.getElementById('log');
+  const d=document.createElement('div');d.className='log-line';
+  const t=new Date(),ts=`${t.getHours().toString().padStart(2,'0')}:${t.getMinutes().toString().padStart(2,'0')}:${t.getSeconds().toString().padStart(2,'0')}`;
+  d.innerHTML=`<span class="ts">[${ts}]</span><span class="${cls}">${msg}</span>`;
+  lb.prepend(d);
+}
+
+function updateUI(){
+  const on=M[100];
+  const pill=document.getElementById('spill');
+  pill.className='status-pill '+(on?(busy?'s-busy':'s-ready'):'s-idle');
+  document.getElementById('stxt').textContent=on?(busy?'BUSY':'READY'):'IDLE';
+  document.getElementById('d1').textContent=D[1];
+  document.getElementById('d200').textContent=D[200];
+  ['A','B','C','D'].forEach(p=>document.getElementById('c'+p).textContent=counts[p]);
+  document.getElementById('im1').textContent=M[100]+' / '+M[400];
+  document.getElementById('im2').textContent=M[0]+' / '+M[1];
+  document.getElementById('im3').textContent=M[30]+' / '+M[31];
+  document.getElementById('im4').textContent=M[410]+' / '+M[420];
+  document.getElementById('id22').textContent=D[22]||'—';
+  document.getElementById('id10').textContent=D[10]||'—';
+  document.getElementById('iy').textContent=Y[31]+'/'+Y[32]+'/'+Y[33];
+  document.getElementById('bi').className='btn'+(M[0]?' mode-on':'');
+  document.getElementById('bo').className='btn'+(M[1]?' mode-on':'');
+  ['A','B','C','D'].forEach(p=>document.getElementById('p'+p).className='pb '+p+(selProd===p?' on':''));
+  const can=on&&!busy&&M[400]&&((M[0]&&M[30]&&selProd)||(M[1]&&M[31]));
+  document.getElementById('bcf').disabled=!can;
+  let info='—';
+  if(D[22]>0){
+    const item=grid[D[22]-1],mode=M[0]?'IN':M[1]?'OUT':'';
+    info=`ช่อง ${D[22]} | ${item?'มี '+item:'ว่าง'}`;
+    if(mode)info+=` | ${mode}`;if(selProd&&M[0])info+=` | ${selProd}`;
+    if(M[0]&&!M[30])info+='\n⚠ ช่องไม่ว่าง/เต็ม';if(M[1]&&!M[31])info+='\n⚠ ช่องว่าง/คลังว่าง';
+  }
+  document.getElementById('selbox').textContent=info;
+}
+
+function openModal(){document.getElementById('modal').style.display='flex';}
+function closeModal(){document.getElementById('modal').style.display='none';}
+
+window.addEventListener('resize',resize);
+resize();loop();updateUI();
+addLog('ระบบพร้อม — กด START เพื่อเริ่ม','info');
+</script>
+</body>
+</html>
